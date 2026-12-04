@@ -457,89 +457,98 @@
   });
 
   // ---------- Ring of Khazan ----------
+  // The ring section is optional: a page without #ring gets the door alone.
   const ringSvg = document.getElementById("ring");
-  const engr = document.getElementById("faceEngraving");
-  const socketsG = document.getElementById("faceSockets");
-  const notesG = document.getElementById("faceNotes");
-
-  // The engraved line runs between points pulled in from each socket.
-  const vertex = (i) => {
-    const [sx, sy] = SOCKETS[i];
-    return [FACE_CENTER[0] + (sx - FACE_CENTER[0]) * 0.74, FACE_CENTER[1] + (sy - FACE_CENTER[1]) * 0.84];
-  };
-  const pathPts = ORDER.map((s) => vertex(doorIndex(s)));
-  const sigilD = "M" + pathPts.map((p) => p.join(",")).join(" L");
-  el("path", { class: "engrave-shadow", d: sigilD, transform: "translate(1.4 1.8)" }, engr);
-  el("path", { class: "engrave", d: sigilD }, engr);
-
-  const segs = [];
-  for (let i = 1; i < pathPts.length; i++) {
-    const [a, b] = [pathPts[i - 1], pathPts[i]];
-    segs.push(el("line", { class: "seg-lit", x1: a[0], y1: a[1], x2: b[0], y2: b[1] }, engr));
-  }
-
-  // Start mark: a small triangle beside the first socket. End mark: a tortoise beside the last.
-  const markNear = (school, dx, dy) => {
-    const [sx, sy] = SOCKETS[doorIndex(school)];
-    return [sx + dx, sy + dy];
-  };
-  {
-    const [tx, ty] = markNear(ORDER[0], 12, -52);
-    el("path", { class: "mark", d: `M${tx},${ty - 17} L${tx + 14},${ty + 11} L${tx - 14},${ty + 11} Z` }, engr);
-    const [ex, ey] = markNear(ORDER[ORDER.length - 1], -10, -52);
-    const tort = el("g", { transform: `translate(${ex} ${ey}) rotate(25)` }, engr);
-    el("path", { class: "mark", d: "M-6,-9 L-13,-14 M6,-9 L13,-14 M-6,9 L-13,14 M6,9 L13,14 M0,-12 L0,-19" }, tort);
-    el("ellipse", { class: "mark", rx: 9, ry: 12 }, tort);
-    el("circle", { class: "mark", cx: 0, cy: -20, r: 4 }, tort);
-    el("path", { d: "M-5,-4 L0,-7 L5,-4 L5,3 L0,6 L-5,3 Z", fill: "none", stroke: "#2a2e33", "stroke-width": 1.6 }, tort);
-  }
-
   const socketNodes = {};
-  DOOR_LAYOUT.forEach((school, i) => {
-    const [x, y] = SOCKETS[i];
-    const g = el("g", { class: "socket", "data-school": school }, socketsG);
-    el("circle", { class: "well", cx: x, cy: y, r: 14 }, g);
-    el("circle", { class: "spark", cx: x, cy: y, r: 10 }, g);
-    g.addEventListener("mouseenter", () => highlight(school, true));
-    g.addEventListener("mouseleave", () => highlight(school, false));
-    socketNodes[school] = g;
-
-    // Scholar's notes: the school sigil scratched beside each socket.
-    const out = x < FACE_CENTER[0] ? -1 : 1;
-    const nx = x + out * -2, ny = y + 32;
-    el("path", { class: "note-glyph", d: GLYPHS[school], transform: `translate(${nx} ${ny}) scale(.55)` }, notesG);
-  });
-
-  document.getElementById("notesToggle").addEventListener("change", (e) => {
-    ringSvg.classList.toggle("show-notes", e.target.checked);
-  });
+  const segs = [];
 
   function highlight(school, on) {
     runeNodes[school].g.classList.toggle("hl", on);
-    socketNodes[school].classList.toggle("hl", on);
+    if (socketNodes[school]) socketNodes[school].classList.toggle("hl", on);
   }
 
   function lightRing(n) {
+    if (!ringSvg) return;
     ORDER.forEach((s, i) => socketNodes[s].classList.toggle("on", i < n));
     segs.forEach((seg, i) => seg.classList.toggle("on", i < n - 1));
   }
 
-  // Tilt the signet toward the pointer and move the highlight across the silver.
-  const wrap = document.getElementById("ringWrap");
-  const spec = document.querySelector("#specular");
-  wrap.addEventListener("pointermove", (e) => {
-    const r = wrap.getBoundingClientRect();
-    const px = (e.clientX - r.left) / r.width - 0.5;
-    const py = (e.clientY - r.top) / r.height - 0.5;
-    ringSvg.style.transform = `rotateY(${px * 28}deg) rotateX(${-py * 22}deg)`;
-    spec.setAttribute("cx", `${50 - px * 90}%`);
-    spec.setAttribute("cy", `${50 - py * 90}%`);
-  });
-  wrap.addEventListener("pointerleave", () => {
-    ringSvg.style.transform = "";
-    spec.setAttribute("cx", "35%");
-    spec.setAttribute("cy", "30%");
-  });
+  if (ringSvg) setupRing();
+
+  function setupRing() {
+    const engr = document.getElementById("faceEngraving");
+    const socketsG = document.getElementById("faceSockets");
+    const notesG = document.getElementById("faceNotes");
+
+    // The engraved line runs between points pulled in from each socket.
+    const vertex = (i) => {
+      const [sx, sy] = SOCKETS[i];
+      return [FACE_CENTER[0] + (sx - FACE_CENTER[0]) * 0.74, FACE_CENTER[1] + (sy - FACE_CENTER[1]) * 0.84];
+    };
+    const pathPts = ORDER.map((s) => vertex(doorIndex(s)));
+    const sigilD = "M" + pathPts.map((p) => p.join(",")).join(" L");
+    el("path", { class: "engrave-shadow", d: sigilD, transform: "translate(1.4 1.8)" }, engr);
+    el("path", { class: "engrave", d: sigilD }, engr);
+
+    for (let i = 1; i < pathPts.length; i++) {
+      const [a, b] = [pathPts[i - 1], pathPts[i]];
+      segs.push(el("line", { class: "seg-lit", x1: a[0], y1: a[1], x2: b[0], y2: b[1] }, engr));
+    }
+
+    // Start mark: a small triangle beside the first socket. End mark: a tortoise beside the last.
+    const markNear = (school, dx, dy) => {
+      const [sx, sy] = SOCKETS[doorIndex(school)];
+      return [sx + dx, sy + dy];
+    };
+    {
+      const [tx, ty] = markNear(ORDER[0], 12, -52);
+      el("path", { class: "mark", d: `M${tx},${ty - 17} L${tx + 14},${ty + 11} L${tx - 14},${ty + 11} Z` }, engr);
+      const [ex, ey] = markNear(ORDER[ORDER.length - 1], -10, -52);
+      const tort = el("g", { transform: `translate(${ex} ${ey}) rotate(25)` }, engr);
+      el("path", { class: "mark", d: "M-6,-9 L-13,-14 M6,-9 L13,-14 M-6,9 L-13,14 M6,9 L13,14 M0,-12 L0,-19" }, tort);
+      el("ellipse", { class: "mark", rx: 9, ry: 12 }, tort);
+      el("circle", { class: "mark", cx: 0, cy: -20, r: 4 }, tort);
+      el("path", { d: "M-5,-4 L0,-7 L5,-4 L5,3 L0,6 L-5,3 Z", fill: "none", stroke: "#2a2e33", "stroke-width": 1.6 }, tort);
+    }
+
+    DOOR_LAYOUT.forEach((school, i) => {
+      const [x, y] = SOCKETS[i];
+      const g = el("g", { class: "socket", "data-school": school }, socketsG);
+      el("circle", { class: "well", cx: x, cy: y, r: 14 }, g);
+      el("circle", { class: "spark", cx: x, cy: y, r: 10 }, g);
+      g.addEventListener("mouseenter", () => highlight(school, true));
+      g.addEventListener("mouseleave", () => highlight(school, false));
+      socketNodes[school] = g;
+
+      // Scholar's notes: the school sigil scratched beside each socket.
+      const out = x < FACE_CENTER[0] ? -1 : 1;
+      const nx = x + out * -2, ny = y + 32;
+      el("path", { class: "note-glyph", d: GLYPHS[school], transform: `translate(${nx} ${ny}) scale(.55)` }, notesG);
+    });
+
+    document.getElementById("notesToggle").addEventListener("change", (e) => {
+      ringSvg.classList.toggle("show-notes", e.target.checked);
+    });
+
+
+    // Tilt the signet toward the pointer and move the highlight across the silver.
+    const wrap = document.getElementById("ringWrap");
+    const spec = document.querySelector("#specular");
+    wrap.addEventListener("pointermove", (e) => {
+      const r = wrap.getBoundingClientRect();
+      const px = (e.clientX - r.left) / r.width - 0.5;
+      const py = (e.clientY - r.top) / r.height - 0.5;
+      ringSvg.style.transform = `rotateY(${px * 28}deg) rotateX(${-py * 22}deg)`;
+      spec.setAttribute("cx", `${50 - px * 90}%`);
+      spec.setAttribute("cy", `${50 - py * 90}%`);
+    });
+    wrap.addEventListener("pointerleave", () => {
+      ringSvg.style.transform = "";
+      spec.setAttribute("cx", "35%");
+      spec.setAttribute("cy", "30%");
+    });
+  }
+
 
   // ---------- Audio ----------
   let actx = null;
